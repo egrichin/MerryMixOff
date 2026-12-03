@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Christmas Cocktail Competition</title>
+<meta name="description" content="Join the Christmas Cocktail Competition, score festive drinks and follow the live leaderboard.">
+<meta property="og:title" content="Christmas Cocktail Competition">
+<meta property="og:description" content="Score festive drinks and follow the Christmas cocktail leaderboard.">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary">
+<!-- GITHUB PAGES: Upload this file as index.html to your repository root.
+     In GitHub: Settings > Pages > Deploy from a branch > main > / (root) > Save.
+     GitHub Pages hosts the app; Firebase Firestore still provides shared live data.
+     Paste your Firebase web app configuration in SETTINGS below before your event.
+     Without Firebase configuration, scores stay on each device and are not shared.
+     Never put service-account keys or GitHub access tokens in this public file.
+     The admin password here is a convenience gate, not secure authorization.
+     Firestore security rules must enforce permissions for a live event. -->
+<link href="https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@700&family=Inter:wght@400;600;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<style>
+:root{--bg:#0b1a14;--bg2:#13291f;--card:rgba(255,255,255,.06);--line:rgba(255,255,255,.12);--gold:#e8c26a;--red:#c8323c;--green:#2f8f5b;--text:#f6f1e7;--mute:#b9c2b8}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Inter,system-ui,sans-serif;color:var(--text);min-height:100vh;background:radial-gradient(circle at 20% 0%,#1f4a34 0%,transparent 50%),radial-gradient(circle at 100% 100%,#4a1418 0%,transparent 45%),var(--bg);background-attachment:fixed;padding-bottom:90px}
+#snow{position:fixed;inset:0;pointer-events:none;z-index:0}
+.wrap{position:relative;z-index:1;max-width:720px;margin:0 auto;padding:20px 16px}
+h1,h2,.fest{font-family:'Mountains of Christmas',cursive;color:var(--gold)}
+h1{font-size:2.6rem;text-align:center;line-height:1.05}
+h2{font-size:2rem;margin:8px 0 14px}
+.sub{color:var(--mute);text-align:center;margin:6px 0 20px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;margin-bottom:14px;backdrop-filter:blur(6px)}
+input,textarea,select{width:100%;padding:14px;border-radius:12px;border:1px solid var(--line);background:rgba(0,0,0,.35);color:var(--text);font-size:16px;font-family:inherit}
+textarea{min-height:70px;resize:vertical}
+label{display:block;font-weight:600;margin:12px 0 6px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;width:100%;padding:15px;border-radius:14px;border:0;font-weight:800;font-size:1rem;cursor:pointer;background:linear-gradient(135deg,var(--red),#8e1c25);color:#fff;margin-top:12px}
+.btn.gold{background:linear-gradient(135deg,var(--gold),#b98d32);color:#2a1a05}
+.btn.ghost{background:transparent;border:1px solid var(--line);color:var(--text)}
+.btn.sm{width:auto;padding:9px 14px;font-size:.85rem;margin:0}
+.row{display:flex;gap:10px;align-items:center}
+.between{justify-content:space-between}
+.qr{display:block;margin:10px auto;background:#fff;padding:12px;border-radius:16px;width:220px;height:220px}
+.slider{margin:14px 0}
+.slider .row span{font-weight:600}.slider small{color:var(--mute);display:block;font-size:.8rem}
+.val{font-size:1.4rem;font-weight:800;color:var(--gold);min-width:2ch;text-align:right}
+input[type=range]{-webkit-appearance:none;appearance:none;height:10px;padding:0;background:linear-gradient(90deg,var(--green),var(--gold),var(--red));border:0;margin-top:8px}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:30px;height:30px;border-radius:50%;background:#fff;border:4px solid var(--red);box-shadow:0 2px 8px #0008}
+input[type=range]::-moz-range-thumb{width:26px;height:26px;border-radius:50%;background:#fff;border:4px solid var(--red)}
+.total{font-size:3rem;font-weight:800;text-align:center;color:var(--gold)}
+.pill{display:inline-block;padding:4px 10px;border-radius:99px;font-size:.75rem;font-weight:700;background:rgba(255,255,255,.1)}
+.pill.done{background:var(--green)}.pill.locked{background:var(--red)}
+.list .item{display:flex;justify-content:space-between;align-items:center;padding:14px;border-radius:14px;background:rgba(0,0,0,.25);margin-bottom:8px;cursor:pointer;border:1px solid transparent}
+.list .item:hover{border-color:var(--gold)}
+.lb{display:flex;align-items:center;gap:12px;padding:12px;border-radius:14px;background:rgba(0,0,0,.25);margin-bottom:8px}
+.rank{font-size:1.4rem;font-weight:800;width:2.2rem;text-align:center}
+.bar{height:6px;border-radius:9px;background:rgba(255,255,255,.1);margin-top:6px;overflow:hidden}.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--green),var(--gold))}
+.awards{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.award{padding:14px;border-radius:14px;background:rgba(0,0,0,.3);border:1px solid var(--line)}
+.award .t{font-size:.75rem;color:var(--mute);text-transform:uppercase;letter-spacing:.05em}
+.award .n{font-weight:800;font-size:1.05rem;margin-top:4px}
+.award .s{color:var(--gold);font-weight:700}
+nav{position:fixed;bottom:0;left:0;right:0;z-index:5;display:flex;background:rgba(8,18,13,.95);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;padding:12px 4px;background:none;border:0;color:var(--mute);font-weight:600;font-size:.78rem;cursor:pointer}
+nav button b{display:block;font-size:1.3rem}
+nav button.on{color:var(--gold)}
+table{width:100%;border-collapse:collapse;font-size:.85rem}th,td{padding:8px 6px;text-align:right;border-bottom:1px solid var(--line)}th:first-child,td:first-child{text-align:left}th{color:var(--mute);font-weight:600}
+.comment{padding:10px 12px;border-left:3px solid var(--red);background:rgba(0,0,0,.25);border-radius:8px;margin-bottom:8px;font-size:.92rem}
+.comment b{color:var(--gold)}
+.toast{position:fixed;top:16px;left:50%;transform:translateX(-50%);background:var(--green);padding:12px 20px;border-radius:12px;font-weight:700;z-index:20;opacity:0;transition:.3s}
+.toast.show{opacity:1}
+.hidden{display:none!important}
+.banner{background:var(--red);padding:10px;border-radius:12px;text-align:center;font-weight:700;margin-bottom:12px}
+.demo{background:#5a4513;color:#ffe9b0;font-size:.8rem;padding:8px;text-align:center;position:relative;z-index:2}
+/* TV mode */
+#tv{position:fixed;inset:0;z-index:30;background:inherit;background:radial-gradient(circle at 20% 0%,#1f4a34 0%,transparent 50%),radial-gradient(circle at 100% 100%,#4a1418 0%,transparent 45%),var(--bg);padding:3vw;overflow:hidden}
+#tv h1{font-size:5vw}
+#tv .grid{display:grid;grid-template-columns:1.3fr 1fr;gap:2.5vw;margin-top:2vw;height:78vh}
+#tv .lb{font-size:1.6vw;padding:1vw}#tv .rank{font-size:2.4vw;width:4vw}
+#tv .award .n{font-size:1.5vw}#tv .award .t{font-size:.9vw}#tv .award .s{font-size:1.3vw}
+#tv .close{position:absolute;top:1vw;right:1vw}
+#tv .qrmini{position:absolute;bottom:2vw;right:2vw;background:#fff;padding:.6vw;border-radius:1vw;width:9vw}
+</style>
+</head>
+<body>
+<canvas id="snow"></canvas>
+<div id="demoBar" class="demo hidden">Demo mode — scores stay on this device only. Shared live results are not connected.</div>
+<div class="wrap">
+
+<!-- WELCOME -->
+<section id="v-welcome">
+  <h1>🎄 Christmas Cocktail<br>Competition 🍸</h1>
+  <p class="sub" id="eventSub">Shake it, stir it, judge it!</p>
+  <div class="card" style="text-align:center">
+    <div class="fest" style="font-size:1.6rem">Scan to join</div>
+    <img id="qrImg" class="qr" alt="QR code to open the competition">
+    <small id="qrUrl" style="color:var(--mute);word-break:break-all"></small>
+  </div>
+  <div class="card">
+    <label for="judgeName">Your judge name</label>
+    <input id="judgeName" placeholder="e.g. Aunt Linda" autocomplete="name" maxlength="40">
+    <button class="btn" onclick="joinAsJudge()">🎅 Start judging</button>
+    <button class="btn ghost" onclick="go('board')">🏆 Just watch the leaderboard</button>
+  </div>
+</section>
+
+<!-- JUDGE LIST -->
+<section id="v-judge" class="hidden">
+  <div class="row between"><h2>Hi, <span id="whoName"></span>!</h2><button class="btn sm ghost" onclick="switchJudge()">Not you?</button></div>
+  <div id="lockBanner" class="banner hidden">🔒 Voting is closed</div>
+  <p style="color:var(--mute);margin-bottom:10px">Tap a cocktail to score it. You can come back and change your score any time until voting closes.</p>
+  <div class="card list" id="cocktailList"></div>
+</section>
+
+<!-- SCORE -->
+<section id="v-score" class="hidden">
+  <button class="btn sm ghost" onclick="go('judge')">← Back</button>
+  <h2 id="scoreTitle"></h2>
+  <p id="scoreMaker" style="color:var(--mute);margin-top:-10px"></p>
+  <div class="card" id="sliders"></div>
+  <div class="card"><div style="text-align:center;color:var(--mute)">Total score</div><div class="total"><span id="totalVal">25</span><small style="font-size:1.2rem;color:var(--mute)"> / 50</small></div></div>
+  <div class="card">
+    <label for="comment">Funny feedback (optional) 😂</label>
+    <textarea id="comment" maxlength="200" placeholder="Tastes like Santa's boot…"></textarea>
+  </div>
+  <button class="btn gold" id="saveBtn" onclick="saveScore()">Save my score</button>
+</section>
+
+<!-- LEADERBOARD -->
+<section id="v-board" class="hidden">
+  <h2 style="text-align:center">🏆 Live Leaderboard</h2>
+  <div id="boardLock" class="banner hidden">🔒 Voting closed — final results!</div>
+  <div class="card"><div class="fest" style="font-size:1.5rem;margin-bottom:8px">Awards</div><div class="awards" id="awards"></div></div>
+  <div class="card" id="board"></div>
+  <div class="card"><div class="fest" style="font-size:1.5rem;margin-bottom:8px">Judges' comments</div><div id="comments"></div></div>
+</section>
+
+<!-- ADMIN -->
+<section id="v-admin" class="hidden">
+  <h2>🎁 Admin</h2>
+  <div id="adminLogin" class="card">
+    <label for="adminPw">Admin password</label>
+    <input id="adminPw" type="password" onkeydown="if(event.key==='Enter')adminLogin()">
+    <button class="btn" onclick="adminLogin()">Enter</button>
+  </div>
+  <div id="adminPanel" class="hidden">
+    <div class="card">
+      <div class="row between"><b>Voting</b><span id="lockState" class="pill"></span></div>
+      <button class="btn" id="lockBtn" onclick="toggleLock()"></button>
+      <button class="btn gold" onclick="openTV()">📺 Show leaderboard on TV</button>
+    </div>
+    <div class="card">
+      <b>Add a cocktail</b>
+      <label for="cName">Cocktail name</label><input id="cName" placeholder="Candy Cane Martini">
+      <label for="cMaker">Made by</label><input id="cMaker" placeholder="Uncle Joe">
+      <button class="btn" onclick="addCocktail()">➕ Add cocktail</button>
+    </div>
+    <div class="card"><b>Cocktails, rankings & breakdown</b><div style="overflow-x:auto;margin-top:10px"><table id="adminTable"></table></div></div>
+    <div class="card"><b>Judges</b><div id="judgeList" style="margin-top:8px;color:var(--mute)"></div></div>
+    <button class="btn ghost" onclick="adminLogout()">Log out of admin</button>
+  </div>
+</section>
+</div>
+
+<nav>
+  <button data-v="welcome" onclick="go('welcome')"><b>🎄</b>Welcome</button>
+  <button data-v="judge" onclick="go('judge')"><b>🍸</b>Judge</button>
+  <button data-v="board" onclick="go('board')"><b>🏆</b>Leaderboard</button>
+  <button data-v="admin" onclick="go('admin')"><b>🎁</b>Admin</button>
+</nav>
+
+<div id="tv" class="hidden">
+  <button class="btn sm ghost close" onclick="closeTV()">✕ Exit</button>
+  <h1>🎄 Christmas Cocktail Leaderboard 🍸</h1>
+  <div class="grid"><div id="tvBoard" style="overflow:hidden"></div><div class="awards" id="tvAwards" style="align-content:start"></div></div>
+  <img class="qrmini" id="tvQr" alt="QR code to join">
+</div>
+<div class="toast" id="toast"></div>
+
+<script type="module">
+/* ================== SETTINGS — EDIT THESE ================== */
+// Works on GitHub Pages without a build step or Firebase Hosting.
+// Firebase is only used for shared scores, cocktails and voting status.
+// Use the public Web app config, never private service-account credentials.
+const ADMIN_PASSWORD = "jingle2026";        // change before the party!
+const EVENT_NAME = "Shake it, stir it, judge it!";
+const firebaseConfig = {
+  apiKey: "AIzaSyCbn9azsbCsJ1y3liGSiZY86E1vWuzQTgg",
+  authDomain: "merrymixoff-b441f.firebaseapp.com",
+  projectId: "merrymixoff-b441f",
+  storageBucket: "merrymixoff-b441f.firebasestorage.app",
+  messagingSenderId: "1084080936599",
+  appId: "1:1084080936599:web:48158674b0ccdcd962fbd2"
+};
+/* =========================================================== */
+
+const CATS=[
+ {k:"taste",n:"Taste",d:"Flavor, sweetness, acidity, strength"},
+ {k:"presentation",n:"Presentation",d:"Garnish, glassware, overall look"},
+ {k:"creativity",n:"Creativity",d:"Unique ingredients, technique, twist"},
+ {k:"holiday",n:"Holiday Spirit",d:"Festive vibe, seasonal flavor"},
+ {k:"drinkability",n:"Drinkability",d:"Would you drink a full one?"}];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const slug=s=>s.trim().toLowerCase().replace(/\s+/g," ").replace(/[^a-z0-9 ]/g,"").replace(/ /g,"-");
+let state={cocktails:{},votes:{},locked:false};
+$("eventSub").textContent=EVENT_NAME;
+
+/* ---------- data layer: Firebase or local demo ---------- */
+const live=!firebaseConfig.apiKey.startsWith("YOUR_");
+let db,fs;
+if(live){
+  const {initializeApp}=await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js");
+  fs=await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js");
+  db=fs.getFirestore(initializeApp(firebaseConfig));
+  fs.onSnapshot(fs.collection(db,"cocktails"),s=>{state.cocktails={};s.forEach(d=>state.cocktails[d.id]=d.data());render()});
+  fs.onSnapshot(fs.collection(db,"votes"),s=>{state.votes={};s.forEach(d=>state.votes[d.id]=d.data());render()});
+  fs.onSnapshot(fs.doc(db,"settings","main"),d=>{state.locked=!!(d.exists()&&d.data().locked);render()});
+}else{
+  $("demoBar").classList.remove("hidden");
+  const load=()=>{const s=JSON.parse(localStorage.getItem("xmasDemo")||"{}");state={cocktails:s.cocktails||{},votes:s.votes||{},locked:!!s.locked};render()};
+  window.addEventListener("storage",e=>{if(e.key==="xmasDemo")load()});
+  setTimeout(load);
+}
+const saveLocal=()=>localStorage.setItem("xmasDemo",JSON.stringify(state));
+const api={
+  async setVote(id,data){ if(live) await fs.setDoc(fs.doc(db,"votes",id),data); else {state.votes[id]=data;saveLocal();render()} },
+  async addCocktail(data){ if(live) await fs.addDoc(fs.collection(db,"cocktails"),data); else {state.cocktails["c"+Date.now()]=data;saveLocal();render()} },
+  async removeCocktail(id){ if(live){ await fs.deleteDoc(fs.doc(db,"cocktails",id)); for(const [vid,v] of Object.entries(state.votes)) if(v.cocktailId===id) await fs.deleteDoc(fs.doc(db,"votes",vid)); }
+    else {delete state.cocktails[id];for(const vid in state.votes) if(state.votes[vid].cocktailId===id) delete state.votes[vid];saveLocal();render()} },
+  async setLocked(v){ if(live) await fs.setDoc(fs.doc(db,"settings","main"),{locked:v}); else {state.locked=v;saveLocal();render()} }
+};
+
+/* ---------- scoring ---------- */
+function stats(){
+  const rows=Object.entries(state.cocktails).map(([id,c])=>{
+    const vs=Object.values(state.votes).filter(v=>v.cocktailId===id);
+    const avg=k=>vs.length?vs.reduce((a,v)=>a+(+v[k]||0),0)/vs.length:0;
+    const r={id,name:c.name,maker:c.maker,votes:vs.length,total:avg("total")};
+    CATS.forEach(x=>r[x.k]=avg(x.k));return r});
+  return rows;
+}
+// tie-break: primary score, then avg total, then taste, then drinkability, then more votes
+function rankBy(rows,key,dir=-1){
+  const keys=[key,"total","taste","drinkability"].filter((k,i,a)=>a.indexOf(k)===i);
+  return rows.filter(r=>r.votes>0).sort((a,b)=>{
+    for(const k of keys){const d=(b[k]-a[k])*-dir*-1; if(Math.abs(b[k]-a[k])>1e-9) return dir<0?b[k]-a[k]:a[k]-b[k];}
+    return b.votes-a.votes});
+}
+function awards(rows){
+  const pick=(t,key,dir=-1)=>{const r=rankBy(rows,key,dir)[0];return {t,r,s:r?r[key].toFixed(1):""}};
+  return [pick("🥇 Best Overall","total"),pick("🎄 Most Festive","holiday"),pick("✨ Most Creative","creativity"),
+          pick("🎀 Best Presentation","presentation"),pick("🍸 Should Be Sold in a Bar","drinkability"),pick("☠️ Should Never Be Made Again","total",1)];
+}
+
+/* ---------- navigation ---------- */
+let view="welcome",current=null,isAdmin=sessionStorage.getItem("xmasAdmin")==="1";
+const judge=()=>localStorage.getItem("xmasJudge");
+window.go=v=>{ if(v==="judge"&&!judge()) v="welcome"; view=v;
+  document.querySelectorAll("section").forEach(s=>s.classList.toggle("hidden",s.id!=="v-"+v));
+  document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.v===v||(v==="score"&&b.dataset.v==="judge")));
+  history.replaceState(null,"","#"+v); render(); scrollTo(0,0)};
+window.joinAsJudge=()=>{const n=$("judgeName").value.trim(); if(n.length<2) return toast("Please enter your name","var(--red)");
+  localStorage.setItem("xmasJudge",n);go("judge")};
+window.switchJudge=()=>{localStorage.removeItem("xmasJudge");$("judgeName").value="";go("welcome")};
+
+/* ---------- scoring screen ---------- */
+window.openScore=id=>{ if(state.locked) return toast("Voting is closed","var(--red)");
+  current=id;const c=state.cocktails[id];const v=state.votes[slug(judge())+"__"+id];
+  $("scoreTitle").textContent=c.name;$("scoreMaker").textContent=c.maker?"by "+c.maker:"";
+  $("sliders").innerHTML=CATS.map(x=>`<div class="slider"><div class="row between"><span>${x.n}</span><span class="val" id="o-${x.k}">${v?v[x.k]:5}</span></div><small>${x.d}</small>
+    <input type="range" min="1" max="10" step="1" id="s-${x.k}" value="${v?v[x.k]:5}" aria-label="${x.n}" oninput="upd()"></div>`).join("");
+  $("comment").value=v?.comment||"";$("saveBtn").textContent=v?"Update my score":"Save my score";upd();go("score")};
+window.upd=()=>{let t=0;CATS.forEach(x=>{const n=+$("s-"+x.k).value;$("o-"+x.k).textContent=n;t+=n});$("totalVal").textContent=t};
+window.saveScore=async()=>{ if(state.locked) return toast("Voting is closed","var(--red)");
+  const name=judge(),data={judge:name,cocktailId:current,comment:$("comment").value.trim().slice(0,200),updatedAt:Date.now()};let t=0;
+  CATS.forEach(x=>{data[x.k]=+$("s-"+x.k).value;t+=data[x.k]});data.total=t;
+  try{await api.setVote(slug(name)+"__"+current,data);toast("Score saved! 🎉");go("judge")}catch(e){toast("Couldn't save — try again","var(--red)")}};
+
+/* ---------- admin ---------- */
+window.adminLogin=()=>{ if($("adminPw").value===ADMIN_PASSWORD){isAdmin=true;sessionStorage.setItem("xmasAdmin","1");render()} else toast("Wrong password","var(--red)")};
+window.adminLogout=()=>{isAdmin=false;sessionStorage.removeItem("xmasAdmin");render()};
+window.toggleLock=()=>api.setLocked(!state.locked);
+window.addCocktail=async()=>{const n=$("cName").value.trim();if(!n) return toast("Enter a name","var(--red)");
+  await api.addCocktail({name:n,maker:$("cMaker").value.trim(),createdAt:Date.now()});$("cName").value="";$("cMaker").value="";toast("Cocktail added 🍸")};
+window.removeCocktail=id=>{if(confirm(`Remove "${state.cocktails[id].name}" and all its scores?`)) api.removeCocktail(id)};
+window.openTV=()=>{$("tv").classList.remove("hidden");document.documentElement.requestFullscreen?.().catch(()=>{});render()};
+window.closeTV=()=>{$("tv").classList.add("hidden");if(document.fullscreenElement) document.exitFullscreen()};
+
+/* ---------- render ---------- */
+function boardHTML(rows){const r=rankBy(rows,"total");if(!r.length) return `<p style="color:var(--mute);text-align:center">No scores yet — get sipping! 🥂</p>`;
+  return r.map((x,i)=>`<div class="lb"><div class="rank">${["🥇","🥈","🥉"][i]||i+1}</div><div style="flex:1"><b>${esc(x.name)}</b> <small style="color:var(--mute)">${esc(x.maker||"")}</small>
+   <div class="bar"><i style="width:${x.total*2}%"></i></div></div><div style="text-align:right"><b style="color:var(--gold)">${x.total.toFixed(1)}</b><br><small style="color:var(--mute)">${x.votes} vote${x.votes==1?"":"s"}</small></div></div>`).join("")}
+function awardsHTML(rows){return awards(rows).map(a=>`<div class="award"><div class="t">${a.t}</div><div class="n">${a.r?esc(a.r.name):"—"}</div><div class="s">${a.s}</div></div>`).join("")}
+function render(){
+  const rows=stats(),name=judge();
+  $("lockBanner").classList.toggle("hidden",!state.locked);$("boardLock").classList.toggle("hidden",!state.locked);
+  if(name){$("whoName").textContent=name;const ids=Object.keys(state.cocktails);
+    $("cocktailList").innerHTML=ids.length?ids.sort((a,b)=>(state.cocktails[a].createdAt||0)-(state.cocktails[b].createdAt||0)).map(id=>{const v=state.votes[slug(name)+"__"+id];
+      return `<div class="item" onclick="openScore('${id}')"><div><b>${esc(state.cocktails[id].name)}</b><br><small style="color:var(--mute)">${esc(state.cocktails[id].maker||"")}</small></div>
+      <span class="pill ${v?"done":""}">${v?"✓ "+v.total+"/50 · edit":"Score it"}</span></div>`}).join(""):`<p style="color:var(--mute)">No cocktails yet. The host will add them soon!</p>`;}
+  $("board").innerHTML=boardHTML(rows);$("awards").innerHTML=awardsHTML(rows);
+  const cm=Object.values(state.votes).filter(v=>v.comment).sort((a,b)=>b.updatedAt-a.updatedAt);
+  $("comments").innerHTML=cm.length?cm.map(v=>`<div class="comment"><b>${esc(v.judge)}</b> on <i>${esc(state.cocktails[v.cocktailId]?.name||"")}</i>: ${esc(v.comment)}</div>`).join(""):`<p style="color:var(--mute)">No comments yet.</p>`;
+  $("adminLogin").classList.toggle("hidden",isAdmin);$("adminPanel").classList.toggle("hidden",!isAdmin);
+  $("lockState").textContent=state.locked?"Locked":"Open";$("lockState").className="pill "+(state.locked?"locked":"done");
+  $("lockBtn").textContent=state.locked?"🔓 Reopen voting":"🔒 Lock voting (judging ended)";
+  const ranked=rankBy(rows,"total"),unscored=rows.filter(r=>!r.votes);
+  $("adminTable").innerHTML=`<tr><th>#</th><th>Cocktail</th><th>Avg</th><th>Votes</th>${CATS.map(c=>`<th>${c.n.split(" ")[0]}</th>`).join("")}<th></th></tr>`+
+    [...ranked,...unscored].map((r,i)=>`<tr><td>${r.votes?i+1:"–"}</td><td style="text-align:left"><b>${esc(r.name)}</b></td><td><b style="color:var(--gold)">${r.total.toFixed(1)}</b></td><td>${r.votes}</td>${CATS.map(c=>`<td>${r[c.k].toFixed(1)}</td>`).join("")}
+     <td><button class="btn sm ghost" onclick="removeCocktail('${r.id}')" aria-label="Remove ${esc(r.name)}">✕</button></td></tr>`).join("");
+  const judges={};Object.values(state.votes).forEach(v=>judges[v.judge]=(judges[v.judge]||0)+1);
+  $("judgeList").innerHTML=Object.keys(judges).length?Object.entries(judges).map(([j,n])=>`${esc(j)} (${n})`).join(" · "):"No judges yet";
+  if(!$("tv").classList.contains("hidden")){$("tvBoard").innerHTML=boardHTML(rows);$("tvAwards").innerHTML=awardsHTML(rows)}
+}
+function toast(m,c="var(--green)"){const t=$("toast");t.textContent=m;t.style.background=c;t.classList.add("show");setTimeout(()=>t.classList.remove("show"),2200)}
+
+/* ---------- QR ---------- */
+const url=location.href.split("#")[0];
+const qr="https://api.qrserver.com/v1/create-qr-code/?size=400x400&margin=0&data="+encodeURIComponent(url);
+$("qrImg").src=qr;$("tvQr").src=qr;$("qrUrl").textContent=url;
+if(judge()) $("judgeName").value=judge();
+
+/* ---------- snow ---------- */
+const cv=$("snow"),cx=cv.getContext("2d");let fl=[];
+function rs(){cv.width=innerWidth;cv.height=innerHeight;fl=Array.from({length:Math.min(90,innerWidth/10)},()=>({x:Math.random()*cv.width,y:Math.random()*cv.height,r:Math.random()*2.5+.5,s:Math.random()*.6+.3}))}
+rs();addEventListener("resize",rs);
+(function f(){cx.clearRect(0,0,cv.width,cv.height);cx.fillStyle="rgba(255,255,255,.8)";fl.forEach(p=>{p.y+=p.s;p.x+=Math.sin(p.y/40)*.3;if(p.y>cv.height){p.y=-5;p.x=Math.random()*cv.width}cx.beginPath();cx.arc(p.x,p.y,p.r,0,7);cx.fill()});requestAnimationFrame(f)})();
+
+go((location.hash.slice(1))||"welcome");
+</script>
+</body>
+</html>
