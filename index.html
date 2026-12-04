@@ -38,6 +38,9 @@ label{display:block;font-weight:600;margin:12px 0 6px}
 .btn.sm{width:auto;padding:9px 14px;font-size:.85rem;margin:0}
 .row{display:flex;gap:10px;align-items:center}
 .between{justify-content:space-between}
+.judge-entry{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.judge-entry span{min-width:0;overflow-wrap:anywhere}
+.judge-entry button{flex-shrink:0}
 .qr{display:block;margin:10px auto;background:#fff;padding:12px;border-radius:16px;width:220px;height:220px}
 .slider{margin:14px 0}
 .slider .row span{font-weight:600}.slider small{color:var(--mute);display:block;font-size:.8rem}
@@ -221,12 +224,29 @@ if(live){
   setTimeout(load);
 }
 const saveLocal=()=>localStorage.setItem("xmasDemo",JSON.stringify(state));
+function judgeVoteIds(votes,identity){
+  return Object.entries(votes).filter(([,v])=>slug(v.judge)===identity).map(([id])=>id);
+}
 const api={
   async setVote(id,data){ if(live) await fs.setDoc(fs.doc(db,"votes",id),data); else {state.votes[id]=data;saveLocal();render()} },
   async addCocktail(data){ if(live) await fs.addDoc(fs.collection(db,"cocktails"),data); else {state.cocktails["c"+Date.now()]=data;saveLocal();render()} },
   async removeCocktail(id){ if(live){ await fs.deleteDoc(fs.doc(db,"cocktails",id)); for(const [vid,v] of Object.entries(state.votes)) if(v.cocktailId===id) await fs.deleteDoc(fs.doc(db,"votes",vid)); }
     else {delete state.cocktails[id];for(const vid in state.votes) if(state.votes[vid].cocktailId===id) delete state.votes[vid];saveLocal();render()} },
-  async setLocked(v){ if(live) await fs.setDoc(fs.doc(db,"settings","main"),{locked:v}); else {state.locked=v;saveLocal();render()} }
+  async setLocked(v){ if(live) await fs.setDoc(fs.doc(db,"settings","main"),{locked:v}); else {state.locked=v;saveLocal();render()} },
+  async removeJudge(identity){
+    if(live){
+      const snapshot=await fs.getDocs(fs.collection(db,"votes")),votes={};
+      snapshot.forEach(d=>votes[d.id]=d.data());
+      const ids=judgeVoteIds(votes,identity);
+      for(let i=0;i<ids.length;i+=450){
+        const batch=fs.writeBatch(db);
+        ids.slice(i,i+450).forEach(id=>batch.delete(fs.doc(db,"votes",id)));
+        await batch.commit();
+      }
+    }else{
+      judgeVoteIds(state.votes,identity).forEach(id=>delete state.votes[id]);saveLocal();render();
+    }
+  }
 };
 
 /* ---------- scoring ---------- */
@@ -246,7 +266,9 @@ function rankBy(rows,key,dir=-1){
     return b.votes-a.votes});
 }
 function awards(rows){
-  const pick=(t,key,dir=-1)=>{const r=rankBy(rows,key,dir)[0];return {t,r,s:r?r[key].toFixed(1):""}};
+  // Priority follows display order. Each cocktail is eligible for only one award.
+  const winners=new Set();
+  const pick=(t,key,dir=-1)=>{const r=rankBy(rows,key,dir).find(row=>!winners.has(row.id));if(r) winners.add(r.id);return {t,r,s:r?r[key].toFixed(1):""}};
   return [pick("🥇 Best Overall","total"),pick("🎄 Most Festive","holiday"),pick("✨ Most Creative","creativity"),
           pick("🎀 Best Presentation","presentation"),pick("🍸 Should Be Sold in a Bar","drinkability"),pick("☠️ Should Never Be Made Again","total",1)];
 }
@@ -282,6 +304,13 @@ window.toggleLock=()=>api.setLocked(!state.locked);
 window.addCocktail=async()=>{const n=$("cName").value.trim();if(!n) return toast("Enter a name","var(--red)");
   await api.addCocktail({name:n,maker:$("cMaker").value.trim(),createdAt:Date.now()});$("cName").value="";$("cMaker").value="";toast("Cocktail added 🍸")};
 window.removeCocktail=id=>{if(confirm(`Remove "${state.cocktails[id].name}" and all its scores?`)) api.removeCocktail(id)};
+window.removeJudge=async identity=>{
+  if(!isAdmin) return;
+  const votes=Object.values(state.votes).filter(v=>slug(v.judge)===identity);
+  if(!votes.length) return;
+  if(!confirm(`Delete judge "${votes[0].judge}" and all ${votes.length} of their scores and comments? This cannot be undone.`)) return;
+  try{await api.removeJudge(identity);toast("Judge and scores deleted")}catch(e){toast("Couldn't delete judge — try again","var(--red)")}
+};
 window.openTV=()=>{$("tv").classList.remove("hidden");document.documentElement.requestFullscreen?.().catch(()=>{});render()};
 window.closeTV=()=>{$("tv").classList.add("hidden");if(document.fullscreenElement) document.exitFullscreen()};
 
@@ -307,8 +336,9 @@ function render(){
   $("adminTable").innerHTML=`<tr><th>#</th><th>Cocktail</th><th>Avg</th><th>Votes</th>${CATS.map(c=>`<th>${c.n.split(" ")[0]}</th>`).join("")}<th></th></tr>`+
     [...ranked,...unscored].map((r,i)=>`<tr><td>${r.votes?i+1:"–"}</td><td style="text-align:left"><b>${esc(r.name)}</b></td><td><b style="color:var(--gold)">${r.total.toFixed(1)}</b></td><td>${r.votes}</td>${CATS.map(c=>`<td>${r[c.k].toFixed(1)}</td>`).join("")}
      <td><button class="btn sm ghost" onclick="removeCocktail('${r.id}')" aria-label="Remove ${esc(r.name)}">✕</button></td></tr>`).join("");
-  const judges={};Object.values(state.votes).forEach(v=>judges[v.judge]=(judges[v.judge]||0)+1);
-  $("judgeList").innerHTML=Object.keys(judges).length?Object.entries(judges).map(([j,n])=>`${esc(j)} (${n})`).join(" · "):"No judges yet";
+  const judges=new Map();Object.values(state.votes).forEach(v=>{const id=slug(v.judge),entry=judges.get(id);judges.set(id,{name:entry?.name||v.judge,count:(entry?.count||0)+1})});
+  $("judgeList").innerHTML=judges.size?Array.from(judges,([id,j])=>`<div class="judge-entry"><span>${esc(j.name)} (${j.count})</span><button class="btn sm ghost" data-delete-judge="${esc(id)}" aria-label="Delete judge ${esc(j.name)}" title="Delete judge and all their scores">🗑</button></div>`).join(""):"No judges yet";
+  $("judgeList").querySelectorAll("[data-delete-judge]").forEach(button=>button.addEventListener("click",()=>removeJudge(button.dataset.deleteJudge)));
   if(!$("tv").classList.contains("hidden")){$("tvBoard").innerHTML=boardHTML(rows);$("tvAwards").innerHTML=awardsHTML(rows)}
 }
 function toast(m,c="var(--green)"){const t=$("toast");t.textContent=m;t.style.background=c;t.classList.add("show");setTimeout(()=>t.classList.remove("show"),2200)}
