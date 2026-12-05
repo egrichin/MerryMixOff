@@ -45,7 +45,7 @@ label{display:block;font-weight:600;margin:12px 0 6px}
 .slider{margin:14px 0}
 .slider .row span{font-weight:600}.slider small{color:var(--mute);display:block;font-size:.8rem}
 .val{font-size:1.4rem;font-weight:800;color:var(--gold);min-width:2ch;text-align:right}
-input[type=range]{-webkit-appearance:none;appearance:none;height:10px;padding:0;background:linear-gradient(90deg,var(--green),var(--gold),var(--red));border:0;margin-top:8px}
+input[type=range]{-webkit-appearance:none;appearance:none;height:10px;padding:0;background:linear-gradient(90deg,var(--red),var(--gold),var(--green));border:0;margin-top:8px}
 input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:30px;height:30px;border-radius:50%;background:#fff;border:4px solid var(--red);box-shadow:0 2px 8px #0008}
 input[type=range]::-moz-range-thumb{width:26px;height:26px;border-radius:50%;background:#fff;border:4px solid var(--red)}
 .total{font-size:3rem;font-weight:800;text-align:center;color:var(--gold)}
@@ -101,7 +101,7 @@ table{width:100%;border-collapse:collapse;font-size:.85rem}th,td{padding:8px 6px
     <label for="judgeName">Your judge name</label>
     <input id="judgeName" placeholder="e.g. Aunt Linda" autocomplete="name" maxlength="40">
     <button class="btn" onclick="joinAsJudge()">🎅 Start judging</button>
-    <button class="btn ghost" onclick="go('board')">🏆 Just watch the leaderboard</button>
+    <button class="btn ghost" id="watchBoardBtn" onclick="go('board')">🏆 Just watch the leaderboard</button>
   </div>
 </section>
 
@@ -130,10 +130,13 @@ table{width:100%;border-collapse:collapse;font-size:.85rem}th,td{padding:8px 6px
 <!-- LEADERBOARD -->
 <section id="v-board" class="hidden">
   <h2 style="text-align:center">🏆 Live Leaderboard</h2>
+  <div id="resultsHidden" class="banner">🎁 Results will be revealed by the host at the end of the competition.</div>
+  <div id="boardResults" class="hidden">
   <div id="boardLock" class="banner hidden">🔒 Voting closed — final results!</div>
   <div class="card"><div class="fest" style="font-size:1.5rem;margin-bottom:8px">Awards</div><div class="awards" id="awards"></div></div>
   <div class="card" id="board"></div>
   <div class="card"><div class="fest" style="font-size:1.5rem;margin-bottom:8px">Judges' comments</div><div id="comments"></div></div>
+  </div>
 </section>
 
 <!-- ADMIN -->
@@ -148,6 +151,8 @@ table{width:100%;border-collapse:collapse;font-size:.85rem}th,td{padding:8px 6px
     <div class="card">
       <div class="row between"><b>Voting</b><span id="lockState" class="pill"></span></div>
       <button class="btn" id="lockBtn" onclick="toggleLock()"></button>
+      <div class="row between" style="margin-top:16px"><b>Leaderboard for judges</b><span id="leaderboardState" class="pill"></span></div>
+      <button class="btn ghost" id="leaderboardBtn" onclick="toggleLeaderboard()"></button>
       <button class="btn gold" onclick="openTV()">📺 Show leaderboard on TV</button>
     </div>
     <div class="card">
@@ -158,6 +163,7 @@ table{width:100%;border-collapse:collapse;font-size:.85rem}th,td{padding:8px 6px
     </div>
     <div class="card"><b>Cocktails, rankings & breakdown</b><div style="overflow-x:auto;margin-top:10px"><table id="adminTable"></table></div></div>
     <div class="card"><b>Judges</b><div id="judgeList" style="margin-top:8px;color:var(--mute)"></div></div>
+    <div class="card"><b>Judges' comments</b><div id="adminComments" style="margin-top:10px"></div></div>
     <button class="btn ghost" onclick="adminLogout()">Log out of admin</button>
   </div>
 </section>
@@ -204,7 +210,7 @@ const CATS=[
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const slug=s=>s.trim().toLowerCase().replace(/\s+/g," ").replace(/[^a-z0-9 ]/g,"").replace(/ /g,"-");
-let state={cocktails:{},votes:{},locked:false};
+let state={cocktails:{},votes:{},locked:false,leaderboardVisible:false};
 $("eventSub").textContent=EVENT_NAME;
 
 /* ---------- data layer: Firebase or local demo ---------- */
@@ -216,10 +222,10 @@ if(live){
   db=fs.getFirestore(initializeApp(firebaseConfig));
   fs.onSnapshot(fs.collection(db,"cocktails"),s=>{state.cocktails={};s.forEach(d=>state.cocktails[d.id]=d.data());render()});
   fs.onSnapshot(fs.collection(db,"votes"),s=>{state.votes={};s.forEach(d=>state.votes[d.id]=d.data());render()});
-  fs.onSnapshot(fs.doc(db,"settings","main"),d=>{state.locked=!!(d.exists()&&d.data().locked);render()});
+  fs.onSnapshot(fs.doc(db,"settings","main"),d=>{const settings=d.exists()?d.data():{};state.locked=!!settings.locked;state.leaderboardVisible=settings.leaderboardVisible===true;render()});
 }else{
   $("demoBar").classList.remove("hidden");
-  const load=()=>{const s=JSON.parse(localStorage.getItem("xmasDemo")||"{}");state={cocktails:s.cocktails||{},votes:s.votes||{},locked:!!s.locked};render()};
+  const load=()=>{const s=JSON.parse(localStorage.getItem("xmasDemo")||"{}");state={cocktails:s.cocktails||{},votes:s.votes||{},locked:!!s.locked,leaderboardVisible:s.leaderboardVisible===true};render()};
   window.addEventListener("storage",e=>{if(e.key==="xmasDemo")load()});
   setTimeout(load);
 }
@@ -227,12 +233,19 @@ const saveLocal=()=>localStorage.setItem("xmasDemo",JSON.stringify(state));
 function judgeVoteIds(votes,identity){
   return Object.entries(votes).filter(([,v])=>slug(v.judge)===identity).map(([id])=>id);
 }
+function canViewLeaderboard(settings,admin){return admin||settings.leaderboardVisible===true}
+function clearVoteComment(vote){return {...vote,comment:""}}
 const api={
   async setVote(id,data){ if(live) await fs.setDoc(fs.doc(db,"votes",id),data); else {state.votes[id]=data;saveLocal();render()} },
   async addCocktail(data){ if(live) await fs.addDoc(fs.collection(db,"cocktails"),data); else {state.cocktails["c"+Date.now()]=data;saveLocal();render()} },
   async removeCocktail(id){ if(live){ await fs.deleteDoc(fs.doc(db,"cocktails",id)); for(const [vid,v] of Object.entries(state.votes)) if(v.cocktailId===id) await fs.deleteDoc(fs.doc(db,"votes",vid)); }
     else {delete state.cocktails[id];for(const vid in state.votes) if(state.votes[vid].cocktailId===id) delete state.votes[vid];saveLocal();render()} },
-  async setLocked(v){ if(live) await fs.setDoc(fs.doc(db,"settings","main"),{locked:v}); else {state.locked=v;saveLocal();render()} },
+  async setLocked(v){ if(live) await fs.setDoc(fs.doc(db,"settings","main"),{locked:v},{merge:true}); else {state.locked=v;saveLocal();render()} },
+  async setLeaderboardVisible(v){ if(live) await fs.setDoc(fs.doc(db,"settings","main"),{leaderboardVisible:v},{merge:true}); else {state.leaderboardVisible=v;saveLocal();render()} },
+  async removeComment(id){
+    if(live) await fs.updateDoc(fs.doc(db,"votes",id),{comment:""});
+    else if(state.votes[id]) {state.votes[id]=clearVoteComment(state.votes[id]);saveLocal();render()}
+  },
   async removeJudge(identity){
     if(live){
       const snapshot=await fs.getDocs(fs.collection(db,"votes")),votes={};
@@ -301,6 +314,15 @@ window.saveScore=async()=>{ if(state.locked) return toast("Voting is closed","va
 window.adminLogin=()=>{ if($("adminPw").value===ADMIN_PASSWORD){isAdmin=true;sessionStorage.setItem("xmasAdmin","1");render()} else toast("Wrong password","var(--red)")};
 window.adminLogout=()=>{isAdmin=false;sessionStorage.removeItem("xmasAdmin");render()};
 window.toggleLock=()=>api.setLocked(!state.locked);
+window.toggleLeaderboard=async()=>{
+  if(!isAdmin) return;
+  try{await api.setLeaderboardVisible(!state.leaderboardVisible);toast("Leaderboard visibility updated")}catch(e){toast("Couldn't change visibility — try again","var(--red)")}
+};
+window.removeComment=async id=>{
+  if(!isAdmin||!state.votes[id]?.comment) return;
+  if(!confirm(`Delete this comment from "${state.votes[id].judge}"? Their score will stay unchanged.`)) return;
+  try{await api.removeComment(id);toast("Comment deleted — score kept")}catch(e){toast("Couldn't delete comment — try again","var(--red)")}
+};
 window.addCocktail=async()=>{const n=$("cName").value.trim();if(!n) return toast("Enter a name","var(--red)");
   await api.addCocktail({name:n,maker:$("cMaker").value.trim(),createdAt:Date.now()});$("cName").value="";$("cMaker").value="";toast("Cocktail added 🍸")};
 window.removeCocktail=id=>{if(confirm(`Remove "${state.cocktails[id].name}" and all its scores?`)) api.removeCocktail(id)};
@@ -311,7 +333,7 @@ window.removeJudge=async identity=>{
   if(!confirm(`Delete judge "${votes[0].judge}" and all ${votes.length} of their scores and comments? This cannot be undone.`)) return;
   try{await api.removeJudge(identity);toast("Judge and scores deleted")}catch(e){toast("Couldn't delete judge — try again","var(--red)")}
 };
-window.openTV=()=>{$("tv").classList.remove("hidden");document.documentElement.requestFullscreen?.().catch(()=>{});render()};
+window.openTV=()=>{if(!isAdmin) return;$("tv").classList.remove("hidden");document.documentElement.requestFullscreen?.().catch(()=>{});render()};
 window.closeTV=()=>{$("tv").classList.add("hidden");if(document.fullscreenElement) document.exitFullscreen()};
 
 /* ---------- render ---------- */
@@ -319,26 +341,37 @@ function boardHTML(rows){const r=rankBy(rows,"total");if(!r.length) return `<p s
   return r.map((x,i)=>`<div class="lb"><div class="rank">${["🥇","🥈","🥉"][i]||i+1}</div><div style="flex:1"><b>${esc(x.name)}</b> <small style="color:var(--mute)">${esc(x.maker||"")}</small>
    <div class="bar"><i style="width:${x.total*2}%"></i></div></div><div style="text-align:right"><b style="color:var(--gold)">${x.total.toFixed(1)}</b><br><small style="color:var(--mute)">${x.votes} vote${x.votes==1?"":"s"}</small></div></div>`).join("")}
 function awardsHTML(rows){return awards(rows).map(a=>`<div class="award"><div class="t">${a.t}</div><div class="n">${a.r?esc(a.r.name):"—"}</div><div class="s">${a.s}</div></div>`).join("")}
+function commentsHTML(entries,admin=false){return entries.length?entries.map(([id,v])=>`<div class="comment"><div class="row between"><span><b>${esc(v.judge)}</b> on <i>${esc(state.cocktails[v.cocktailId]?.name||"")}</i>: ${esc(v.comment)}</span>${admin?`<button class="btn sm ghost" data-delete-comment="${esc(id)}" aria-label="Delete comment by ${esc(v.judge)}" title="Delete comment only">🗑</button>`:""}</div></div>`).join(""):`<p style="color:var(--mute)">No comments yet.</p>`}
 function render(){
   const rows=stats(),name=judge();
+  const showResults=canViewLeaderboard(state,isAdmin);
+  $("resultsHidden").classList.toggle("hidden",showResults);$("boardResults").classList.toggle("hidden",!showResults);
+  $("watchBoardBtn").classList.toggle("hidden",!showResults);
+  document.querySelector('nav [data-v="board"]').classList.toggle("hidden",!showResults);
   $("lockBanner").classList.toggle("hidden",!state.locked);$("boardLock").classList.toggle("hidden",!state.locked);
   if(name){$("whoName").textContent=name;const ids=Object.keys(state.cocktails);
     $("cocktailList").innerHTML=ids.length?ids.sort((a,b)=>(state.cocktails[a].createdAt||0)-(state.cocktails[b].createdAt||0)).map(id=>{const v=state.votes[slug(name)+"__"+id];
       return `<div class="item" onclick="openScore('${id}')"><div><b>${esc(state.cocktails[id].name)}</b><br><small style="color:var(--mute)">${esc(state.cocktails[id].maker||"")}</small></div>
       <span class="pill ${v?"done":""}">${v?"✓ "+v.total+"/50 · edit":"Score it"}</span></div>`}).join(""):`<p style="color:var(--mute)">No cocktails yet. The host will add them soon!</p>`;}
-  $("board").innerHTML=boardHTML(rows);$("awards").innerHTML=awardsHTML(rows);
-  const cm=Object.values(state.votes).filter(v=>v.comment).sort((a,b)=>b.updatedAt-a.updatedAt);
-  $("comments").innerHTML=cm.length?cm.map(v=>`<div class="comment"><b>${esc(v.judge)}</b> on <i>${esc(state.cocktails[v.cocktailId]?.name||"")}</i>: ${esc(v.comment)}</div>`).join(""):`<p style="color:var(--mute)">No comments yet.</p>`;
+  $("board").innerHTML=showResults?boardHTML(rows):"";$("awards").innerHTML=showResults?awardsHTML(rows):"";
+  const cm=Object.entries(state.votes).filter(([,v])=>v.comment).sort(([,a],[,b])=>b.updatedAt-a.updatedAt);
+  $("comments").innerHTML=showResults?commentsHTML(cm):"";
   $("adminLogin").classList.toggle("hidden",isAdmin);$("adminPanel").classList.toggle("hidden",!isAdmin);
   $("lockState").textContent=state.locked?"Locked":"Open";$("lockState").className="pill "+(state.locked?"locked":"done");
   $("lockBtn").textContent=state.locked?"🔓 Reopen voting":"🔒 Lock voting (judging ended)";
+  $("leaderboardState").textContent=state.leaderboardVisible?"Visible":"Hidden";
+  $("leaderboardState").className="pill "+(state.leaderboardVisible?"done":"locked");
+  $("leaderboardBtn").textContent=state.leaderboardVisible?"🙈 Hide leaderboard from judges":"🏆 Reveal leaderboard to judges";
   const ranked=rankBy(rows,"total"),unscored=rows.filter(r=>!r.votes);
-  $("adminTable").innerHTML=`<tr><th>#</th><th>Cocktail</th><th>Avg</th><th>Votes</th>${CATS.map(c=>`<th>${c.n.split(" ")[0]}</th>`).join("")}<th></th></tr>`+
+  $("adminTable").innerHTML=isAdmin?`<tr><th>#</th><th>Cocktail</th><th>Avg</th><th>Votes</th>${CATS.map(c=>`<th>${c.n.split(" ")[0]}</th>`).join("")}<th></th></tr>`+
     [...ranked,...unscored].map((r,i)=>`<tr><td>${r.votes?i+1:"–"}</td><td style="text-align:left"><b>${esc(r.name)}</b></td><td><b style="color:var(--gold)">${r.total.toFixed(1)}</b></td><td>${r.votes}</td>${CATS.map(c=>`<td>${r[c.k].toFixed(1)}</td>`).join("")}
-     <td><button class="btn sm ghost" onclick="removeCocktail('${r.id}')" aria-label="Remove ${esc(r.name)}">✕</button></td></tr>`).join("");
+     <td><button class="btn sm ghost" onclick="removeCocktail('${r.id}')" aria-label="Remove ${esc(r.name)}">✕</button></td></tr>`).join(""):"";
   const judges=new Map();Object.values(state.votes).forEach(v=>{const id=slug(v.judge),entry=judges.get(id);judges.set(id,{name:entry?.name||v.judge,count:(entry?.count||0)+1})});
   $("judgeList").innerHTML=judges.size?Array.from(judges,([id,j])=>`<div class="judge-entry"><span>${esc(j.name)} (${j.count})</span><button class="btn sm ghost" data-delete-judge="${esc(id)}" aria-label="Delete judge ${esc(j.name)}" title="Delete judge and all their scores">🗑</button></div>`).join(""):"No judges yet";
   $("judgeList").querySelectorAll("[data-delete-judge]").forEach(button=>button.addEventListener("click",()=>removeJudge(button.dataset.deleteJudge)));
+  $("adminComments").innerHTML=isAdmin?commentsHTML(cm,true):"";
+  $("adminComments").querySelectorAll("[data-delete-comment]").forEach(button=>button.addEventListener("click",()=>removeComment(button.dataset.deleteComment)));
+  if(!isAdmin){$("tv").classList.add("hidden");$("tvBoard").innerHTML="";$("tvAwards").innerHTML=""}
   if(!$("tv").classList.contains("hidden")){$("tvBoard").innerHTML=boardHTML(rows);$("tvAwards").innerHTML=awardsHTML(rows)}
 }
 function toast(m,c="var(--green)"){const t=$("toast");t.textContent=m;t.style.background=c;t.classList.add("show");setTimeout(()=>t.classList.remove("show"),2200)}
